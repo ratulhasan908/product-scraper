@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  check:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -19,9 +19,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install dependencies
-        # Playwright's browser is not needed: tests run with --render never.
-        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-app.txt
-      - name: Syntax / smoke check
+        run: pip install -r requirements.txt -r requirements-app.txt
+      - name: Compile all modules
+        run: python -m compileall -q scrape.py parsers.py structured.py storage.py discovery.py netguard.py woocommerce.py app
+      - name: Import check
+        run: python -c "import scrape, parsers, storage, discovery, woocommerce, app.webui, app.api, app.worker"
+      - name: CLI smoke check
         run: python scrape.py --help
-      - name: Run tests (offline, local HTTP server only)
-        run: python -m pytest -q

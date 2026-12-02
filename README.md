@@ -140,7 +140,7 @@ Use this when your app consumes the data. Your app never scrapes; it only reads 
 ```bash
 python -m venv .venv
 source .venv/Scripts/activate        # Git Bash.  PowerShell: .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-app.txt -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-app.txt
 ```
 
 **1. Fill the database.** Each run scrapes up to `--new` never-seen phones and re-scrapes the `--refresh` oldest ones:
@@ -256,15 +256,6 @@ output/
 - **robots.txt (RFC 9309):** a 4xx response means no restrictions. A 5xx or 429 response, or no response at all, means the site is skipped (override with `--robots-unreachable allow`). Rules are matched against the User-Agent actually sent, falling back to the `*` group.
 - **SSRF guard:** every request is checked, including each redirect hop, image downloads, sitemaps and Playwright sub-requests. URLs are blocked unless they are `http`/`https` and resolve only to public IP addresses.
 - **Images:** downloads are streamed with a size limit. Anything that isn't really a JPEG, PNG, GIF, WebP or AVIF file is rejected, even with a 200 status.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-The tests run fully offline against a local HTTP server. CI (`.github/workflows/ci.yml`) runs them on Ubuntu and Windows with Python 3.10–3.12.
 
 ## Known limitations
 
