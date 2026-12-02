@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+output/
+my_exports/
+*.tmp
+*.part
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+.claude/
+images.zip

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Scraper</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+    --accent: #2563eb; --accent-dark: #1d4fd8; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; }
+  .card h2 { font-size: 17px; margin: 0 0 14px; }
+  .url-row { display: flex; gap: 10px; }
+  input[type=url], input[type=text], select {
+    font: inherit; padding: 11px 13px; border: 1px solid #cdd2db; border-radius: 9px; background: #fff; color: inherit; width: 100%;
+  }
+  input[type=url] { font-size: 16px; }
+  input:focus, select:focus { outline: 2px solid #bfd3fe; border-color: var(--accent); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 11px 20px; cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .primary { background: var(--accent); color: #fff; }
+  .primary:hover:not(:disabled) { background: var(--accent-dark); }
+  .secondary { background: #eef1f6; color: var(--text); }
+  .secondary:hover:not(:disabled) { background: #e2e7f0; }
+  .danger { background: #fdecec; color: var(--bad); }
+  .scopes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .scope { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; display: block; }
+  .scope input { margin: 0 6px 0 0; }
+  .scope b { font-size: 14px; }
+  .scope small { display: block; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+  .scope:has(input:checked) { border-color: var(--accent); background: #f3f7ff; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 14px; }
+  .options label.field { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; }
+  .options label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+  .options .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .error { color: var(--bad); margin-top: 10px; min-height: 1em; }
+  .status-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #eef1f6; }
+  .pill.running { background: #e0ebff; color: var(--accent-dark); }
+  .pill.done { background: #dcfce7; color: var(--ok); }
+  .pill.stopped { background: #fef3c7; color: var(--warn); }
+  .pill.failed { background: #fdecec; color: var(--bad); }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0; }
+  .stat { background: #f7f8fb; border-radius: 10px; padding: 10px 12px; }
+  .stat .n { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 12px; color: var(--muted); }
+  .bar { height: 10px; background: #edf0f5; border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .bar.indeterminate > div { width: 30%; animation: slide 1.3s infinite ease-in-out; }
+  @keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 6px; gap: 10px; }
+  .current { font-size: 13px; color: var(--muted); margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: #fdecec; color: var(--bad); }
+  .msg.ok { background: #f0fdf4; color: var(--ok); }
+  pre.log { background: #0f172a; color: #cbd5e1; font-size: 12.5px; line-height: 1.5; padding: 12px; border-radius: 9px; max-height: 260px; overflow: auto; margin: 10px 0 0; white-space: pre-wrap; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td .dl { display: flex; gap: 6px; flex-wrap: wrap; }
+  td .dl a { font-size: 13px; font-weight: 600; text-decoration: none; padding: 5px 10px; border-radius: 7px; background: #eef1f6; color: var(--text); }
+  td .dl a.json { background: var(--accent); color: #fff; }
+  .empty { color: var(--muted); }
+  .note { color: var(--muted); font-size: 13px; }
+  .hidden { display: none !important; }
+  @media (max-width: 680px) {
+    .url-row { flex-direction: column; }
+    .scopes, .options { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Product Scraper</h1>
+  <p class="sub">Paste a website link, press <b>Scrape now</b>, then download the products as a JSON file.</p>
+
+  <section class="card">
+    <form id="form">
+      <div class="url-row">
+        <input id="url" type="url" required placeholder="https://www.mobiledokan.com/" autocomplete="url">
+        <button id="start" class="primary" type="submit">Scrape now</button>
+      </div>
+
+      <div class="scopes">
+        <label class="scope"><input type="radio" name="scope" value="site" checked><b>Whole website</b>
+          <small>Every product on the site. No limit.</small></label>
+        <label class="scope"><input type="radio" name="scope" value="category"><b>This category page</b>
+          <small>All products in this list, including its next pages.</small></label>
+        <label class="scope"><input type="radio" name="scope" value="page"><b>Only this page</b>
+          <small>Just the one product at this link.</small></label>
+      </div>
+
+      <details>
+        <summary>More options</summary>
+        <div class="options">
+          <label class="field">Speed
+            <select id="speed">
+              <option value="polite">Gentle: 5–10 s per page</option>
+              <option value="normal" selected>Normal: 2–4 s per page (recommended)</option>
+              <option value="fast">Fast: 1–2 s per page</option>
+            </select>
+            <span class="hint">Faster can get you blocked by the site.</span>
+          </label>
+          <label class="field">Only links containing
+            <input id="contains" type="text" placeholder="e.g. /mobile/  (leave empty for all)">
+            <span class="hint">Use it to scrape one section, e.g. only phones.</span>
+          </label>
+          <label class="check"><input id="images" type="checkbox">
+            <span>Download images<br><span class="hint">The JSON always contains the image links. Downloading the files takes longer.</span></span></label>
+          <label class="check"><input id="javascript" type="checkbox">
+            <span>Site loads products with JavaScript<br><span class="hint">Turn on only if results come back empty. It's slower.</span></span></label>
+          <label class="check"><input id="refresh" type="checkbox">
+            <span>Re-download products I already have<br><span class="hint">To get fresh prices. Otherwise a new run continues where the last one stopped.</span></span></label>
+        </div>
+      </details>
+      <div id="formError" class="error"></div>
+    </form>
+  </section>
+
+  <section id="progress" class="card hidden">
+    <div class="status-head">
+      <h2 id="progTitle" style="margin:0">Scraping</h2>
+      <span id="pill" class="pill">starting</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="sFound">0</div><div class="l">Products found</div></div>
+      <div class="stat"><div class="n" id="sSaved">0</div><div class="l">Saved</div></div>
+      <div class="stat"><div class="n" id="sHad">0</div><div class="l">Already had</div></div>
+      <div class="stat"><div class="n" id="sSkip">0</div><div class="l">Not products</div></div>
+      <div class="stat"><div class="n" id="sFailed">0</div><div class="l">Failed</div></div>
+    </div>
+    <div id="bar" class="bar"><div></div></div>
+    <div class="meta"><span id="pct"></span><span id="time"></span></div>
+    <div id="current" class="current"></div>
+    <div id="jobMsg" class="msg hidden"></div>
+    <div class="actions">
+      <button id="stop" class="danger" type="button">Stop</button>
+      <a id="dlNow" class="hidden"><button class="primary" type="button">Download JSON</button></a>
+      <a id="dlCsv" class="hidden"><button class="secondary" type="button">CSV</button></a>
+      <a id="dlWoo" class="hidden"><button class="secondary" type="button">WooCommerce CSV</button></a>
+    </div>
+    <details>
+      <summary>Activity log</summary>
+      <pre id="log" class="log"></pre>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Your results</h2>
+    <div id="results"><p class="empty">Nothing yet. Results appear here after your first scrape.</p></div>
+    <p class="note">Each website gets its own folder. Scraping the same website again continues it.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let polling = null;
+
+function fmtTime(s) {
+  if (s == null) return "";
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`;
+}
+function setLinks(folder) {
+  const map = { dlNow: "json", dlCsv: "csv", dlWoo: "woocommerce" };
+  for (const [id, kind] of Object.entries(map)) {
+    $(id).href = folder ? `/download/${encodeURIComponent(folder)}/${kind}` : "#";
+  }
+}
+
+function render(job) {
+  if (!job) return;
+  $("progress").classList.remove("hidden");
+  const running = !["done", "stopped", "failed"].includes(job.status);
+  const labels = { starting: "Starting…", discovering: "Finding products…", scraping: "Scraping products…",
+                   done: "Finished", stopped: "Stopped", failed: "Failed" };
+  $("progTitle").textContent = labels[job.status] || job.status;
+  $("pill").textContent = job.status;
+  $("pill").className = "pill " + (running ? "running" : job.status);
+
+  $("sFound").textContent = job.found.toLocaleString();
+  $("sSaved").textContent = job.saved.toLocaleString();
+  $("sHad").textContent = job.already_had.toLocaleString();
+  $("sSkip").textContent = job.not_product.toLocaleString();
+  $("sFailed").textContent = job.failed.toLocaleString();
+
+  const bar = $("bar");
+  if (job.status === "discovering" || job.status === "starting") {
+    bar.classList.add("indeterminate");
+    $("pct").textContent = "Looking through the site's sitemap…";
+  } else {
+    bar.classList.remove("indeterminate");
+    const pct = job.found ? Math.min(100, (job.processed / job.found) * 100) : (running ? 0 : 100);
+    bar.firstElementChild.style.width = pct + "%";
+    $("pct").textContent = job.found ? `${job.processed.toLocaleString()} of ${job.found.toLocaleString()} (${pct.toFixed(1)}%)` : "";
+  }
+  $("time").textContent = `Elapsed ${fmtTime(job.elapsed_seconds)}` +
+    (job.eta_seconds != null && running ? ` · about ${fmtTime(job.eta_seconds)} left` : "");
+  $("current").textContent = running && job.current_url ? "Now: " + job.current_url : "";
+
+  const msg = $("jobMsg");
+  if (job.status === "failed") {
+    msg.className = "msg"; msg.textContent = job.error || "Something went wrong. See the activity log.";
+  } else if (job.status === "done" || job.status === "stopped") {
+    msg.className = "msg ok";
+    msg.textContent = (job.status === "done" ? "Done! " : "Stopped. ") +
+      "Download your products below. Press Scrape now on the same site to continue or update.";
+  } else {
+    msg.className = "msg hidden";
+  }
+
+  $("stop").classList.toggle("hidden", !running);
+  const hasData = !!job.output_folder && (job.saved + job.already_had) > 0;
+  ["dlNow", "dlCsv", "dlWoo"].forEach((id) => $(id).classList.toggle("hidden", !hasData));
+  $("dlNow").firstElementChild.textContent = running ? "Download JSON (so far)" : "Download JSON";
+  setLinks(job.output_folder);
+
+  $("start").disabled = running;
+  const log = $("log");
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.textContent = job.log.join("\n");
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  if (!running) { stopPolling(); loadResults(); }
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/api/status");
+    render(await res.json());
+  } catch (e) { /* server restarting; keep trying */ }
+}
+function startPolling() { if (!polling) polling = setInterval(poll, 1500); }
+function stopPolling() { clearInterval(polling); polling = null; }
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("formError").textContent = "";
+  const body = {
+    url: $("url").value.trim(),
+    scope: document.querySelector("input[name=scope]:checked").value,
+    speed: $("speed").value,
+    images: $("images").checked,
+    javascript: $("javascript").checked,
+    refresh: $("refresh").checked,
+    contains: $("contains").value.trim(),
+  };
+  $("start").disabled = true;
+  const res = await fetch("/api/scrape", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) {
+    $("start").disabled = false;
+    $("formError").textContent = typeof data.detail === "string" ? data.detail : "Please check the URL.";
+    return;
+  }
+  render(data);
+  startPolling();
+});
+
+$("stop").addEventListener("click", async () => {
+  $("stop").disabled = true;
+  await fetch("/api/stop", { method: "POST" });
+  setTimeout(() => ($("stop").disabled = false), 3000);
+});
+
+async function loadResults() {
+  const rows = await (await fetch("/api/results")).json();
+  const box = $("results");
+  if (!rows.length) return;
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>Website / run</th><th>Products</th><th>Updated</th><th>Download</th></tr></thead>";
+  const tbody = document.createElement("tbody");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const base = `/download/${encodeURIComponent(r.folder)}/`;
+    const cells = [r.folder, r.products.toLocaleString(), r.updated];
+    cells.forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.appendChild(td); });
+    const td = document.createElement("td");
+    td.innerHTML = `<div class="dl"><a class="json" href="${base}json">JSON</a><a href="${base}csv">CSV</a>` +
+      `<a href="${base}woocommerce">WooCommerce</a>` + (r.has_images ? `<a href="${base}images">Images (zip)</a>` : "") + "</div>";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  box.replaceChildren(table);
+}
+
+(async () => {
+  loadResults();
+  const res = await fetch("/api/status");
+  const job = await res.json();
+  if (job) { render(job); if (!["done", "stopped", "failed"].includes(job.status)) startPolling(); }
+})();
+</script>
+</body>
+</html>
